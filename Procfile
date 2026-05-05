@@ -1,1 +1,1 @@
-web: python manage.py migrate && gunicorn cgpa.wsgi --log-file -
+web: gunicorn cgpa.wsgi
