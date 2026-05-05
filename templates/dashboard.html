@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - CGPA Tracker{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 space-y-6 pb-12">
+
+    <!-- HEADER & WELCOME -->
+    <div class="flex justify-between items-end mt-4">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">Welcome, {{ request.user.username }}</h1>
+            <p class="text-gray-500 text-sm">Manage your academic records below.</p>
+        </div>
+    </div>
+
+    <!-- FEEDBACK MESSAGES -->
+    {% if error %}
+    <div class="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-r-lg shadow-sm" role="alert">
+        <p>{{ error }}</p>
+    </div>
+    {% endif %}
+    
+    {% if success %}
+    <div class="bg-green-50 border-l-4 border-green-500 text-green-700 p-4 rounded-r-lg shadow-sm" role="alert">
+        <p>{{ success }}</p>
+    </div>
+    {% endif %}
+
+    <!-- SUMMARY -->
+    <section class="bg-white rounded-xl shadow-sm p-6 relative overflow-hidden">
+        <div class="flex flex-col md:flex-row md:justify-between md:items-center">
+            <div>
+                <h2 class="text-sm text-gray-500 font-semibold uppercase tracking-wider">Your CGPA</h2>
+                <p class="text-4xl font-bold text-gray-800 mt-1">{{ cgpa|default:"0.00" }}</p>
+                <p class="text-sm text-gray-500 mt-2">Total Units Completed: <span class="font-semibold text-gray-700">{{ total_units|default:"0" }}</span></p>
+            </div>
+            <div class="mt-4 md:mt-0">
+                <a href="{% url 'profile' %}" class="inline-flex items-center text-primary font-medium hover:text-opacity-80 transition-colors bg-blue-50 px-4 py-2 rounded-lg">
+                    View Full Profile 
+                    <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- INPUT FORM -->
+    <section class="bg-white rounded-xl shadow-sm p-6 space-y-4">
+        <h3 class="text-lg font-semibold border-b pb-3 mb-4 text-gray-800">Add Record</h3>
+
+        <form method="POST" id="record-form" class="space-y-6">
+            {% csrf_token %}
+
+            <!-- MODE SELECTOR -->
+            <div>
+                <label for="mode-select" class="block text-sm text-gray-600 mb-2 font-medium">Input Mode:</label>
+                <select id="mode-select" name="mode" onchange="switchMode(this.value)" class="w-full p-3 rounded-lg border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary appearance-none cursor-pointer">
+                    <option value="">-- Select Mode --</option>
+                    <option value="course">Course-Based</option>
+                    <option value="semester">Semester GPA</option>
+                    <option value="level">Level GPA</option>
+                </select>
+            </div>
+
+            <!-- COURSE-BASED SECTION -->
+            <div id="course-section" class="form-section space-y-4" style="display:none;">
+                <h4 class="text-sm font-semibold text-gray-700 bg-gray-50 p-2 rounded">Course-Based Entry</h4>
+
+                <div>
+                    <label class="block text-sm text-gray-600 mb-1">Semester Name:</label>
+                    <input type="text" name="semester_name" placeholder="e.g. 100L First Semester" class="w-full p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+                </div>
+
+                <div id="course-rows" class="space-y-3">
+                    <div class="course-row flex flex-col md:flex-row gap-3">
+                        <input type="text" name="course_code[]" placeholder="Course Code" class="w-full p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+                        <input type="number" name="unit[]" placeholder="Unit" min="1" class="w-full md:w-32 p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+                        <input type="number" name="score[]" placeholder="Score" min="0" max="100" class="w-full md:w-32 p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+                        <!-- Placeholder to keep width consistent with rows that have remove buttons -->
+                        <div class="hidden md:block w-[88px]"></div> 
+                    </div>
+                </div>
+
+                <button type="button" onclick="addCourseRow()" class="border border-dashed border-primary text-primary font-medium px-4 py-2 rounded-lg hover:bg-blue-50 text-sm transition-colors w-full md:w-auto">
+                    + Add Course
+                </button>
+            </div>
+
+            <!-- SEMESTER MANUAL SECTION -->
+            <div id="semester-section" class="form-section space-y-4" style="display:none;">
+                <h4 class="text-sm font-semibold text-gray-700 bg-gray-50 p-2 rounded">Semester GPA Entry</h4>
+
+                <div>
+                    <label class="block text-sm text-gray-600 mb-1">Semester Name:</label>
+                    <input type="text" name="manual_name" placeholder="e.g. 200L Second Semester" class="w-full p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">GPA:</label>
+                        <input type="number" name="manual_gpa" placeholder="e.g. 4.5" step="0.01" min="0" max="5" class="w-full p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">Total Units:</label>
+                        <input type="number" name="manual_units" placeholder="e.g. 18" min="1" class="w-full p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+                    </div>
+                </div>
+            </div>
+
+            <!-- LEVEL AGGREGATE SECTION -->
+            <div id="level-section" class="form-section space-y-4" style="display:none;">
+                <h4 class="text-sm font-semibold text-gray-700 bg-gray-50 p-2 rounded">Level GPA Entry</h4>
+
+                <div>
+                    <label class="block text-sm text-gray-600 mb-1">Level Name:</label>
+                    <input type="text" name="manual_name" placeholder="e.g. 300 Level" class="w-full p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">GPA:</label>
+                        <input type="number" name="manual_gpa" placeholder="e.g. 3.8" step="0.01" min="0" max="5" class="w-full p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">Total Units:</label>
+                        <input type="number" name="manual_units" placeholder="e.g. 36" min="1" class="w-full p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" id="submit-btn" class="w-full bg-primary text-white font-semibold py-3 rounded-lg hover:bg-opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                Save Record
+            </button>
+        </form>
+    </section>
+
+    <!-- RECENT RECORDS -->
+    <section class="bg-white rounded-xl shadow-sm overflow-hidden">
+        <div class="p-6 border-b border-gray-100 flex justify-between items-center">
+            <h3 class="text-lg font-semibold text-gray-800">Recent Records</h3>
+        </div>
+
+        {% if records %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm whitespace-nowrap">
+                    <thead class="bg-surface text-gray-700 border-b border-gray-200">
+                        <tr>
+                            <th class="p-4 font-semibold">Name</th>
+                            <th class="p-4 font-semibold">Category</th>
+                            <th class="p-4 font-semibold">Units</th>
+                            <th class="p-4 font-semibold">GPA</th>
+                            <th class="p-4 font-semibold">Date</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for record in records %}
+                        <tr class="hover:bg-gray-50 transition-colors">
+                            <td class="p-4 font-medium text-gray-800">{{ record.name }}</td>
+                            <td class="p-4 text-gray-600">{{ record.get_category_display }}</td>
+                            <td class="p-4 text-gray-600">{{ record.total_units }}</td>
+                            <td class="p-4 font-bold text-gray-800">{{ record.gpa|floatformat:2 }}</td>
+                            <td class="p-4 text-gray-500 text-xs">{{ record.created_at|date:"M d, Y" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="p-10 text-center text-gray-500 flex flex-col items-center">
+                <svg class="w-12 h-12 text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <p>No records yet. Add your first record above.</p>
+            </div>
+        {% endif %}
+    </section>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function switchMode(mode) {
+        const submitBtn = document.getElementById('submit-btn');
+        
+        // Disable and hide all sections
+        document.querySelectorAll('.form-section').forEach(section => {
+            section.style.display = 'none';
+            section.querySelectorAll('input, select').forEach(el => {
+                el.disabled = true;
+            });
+        });
+
+        // Show and enable only the selected section
+        if (mode) {
+            const active = document.getElementById(mode + '-section');
+            if (active) {
+                active.style.display = 'block';
+                active.querySelectorAll('input, select').forEach(el => {
+                    el.disabled = false;
+                });
+            }
+            submitBtn.disabled = false;
+        } else {
+            submitBtn.disabled = true; // Disable submit if no mode is selected
+        }
+    }
+
+    function addCourseRow() {
+        const row = document.createElement('div');
+        row.className = 'course-row flex flex-col md:flex-row gap-3 pt-3 border-t border-gray-100 mt-2 md:border-t-0 md:pt-0 md:mt-0';
+        
+        // Template literal updated with Tailwind classes matching the initial inputs
+        row.innerHTML = `
+            <input type="text" name="course_code[]" placeholder="Course Code" class="w-full p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+            <input type="number" name="unit[]" placeholder="Unit" min="1" class="w-full md:w-32 p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+            <input type="number" name="score[]" placeholder="Score" min="0" max="100" class="w-full md:w-32 p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+            <button type="button" onclick="removeCourseRow(this)" class="bg-red-50 text-red-500 hover:text-red-700 hover:bg-red-100 px-4 py-3 rounded-lg font-medium text-sm transition-colors whitespace-nowrap w-full md:w-auto">
+                Remove
+            </button>
+        `;
+        
+        // Append row and ensure newly added inputs inherit the correct disabled state if hidden
+        const container = document.getElementById('course-rows');
+        container.appendChild(row);
+        
+        // Check if the section is currently active to determine disabled status
+        const isCourseActive = document.getElementById('mode-select').value === 'course';
+        if (!isCourseActive) {
+             row.querySelectorAll('input').forEach(input => input.disabled = true);
+        }
+    }
+
+    function removeCourseRow(btn) {
+        const rows = document.querySelectorAll('.course-row');
+        if (rows.length > 1) {
+            btn.closest('.course-row').remove();
+        }
+    }
+
+    // Initialize state on page load
+    document.addEventListener('DOMContentLoaded', () => {
+        switchMode(document.getElementById('mode-select').value);
+    });
+</script>
+{% endblock %}
