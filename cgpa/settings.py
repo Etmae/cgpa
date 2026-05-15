@@ -9,6 +9,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Load local environment variables (development only; ignored in production platforms)
 load_dotenv(BASE_DIR / ".env")
 
+
 # Secret key must be provided via environment variables in production
 SECRET_KEY = os.getenv("SECRET_KEY")
 
@@ -69,14 +70,15 @@ WSGI_APPLICATION = "cgpa.wsgi.application"
 
 # Database configuration:
 # - Uses DATABASE_URL in production (Render)
-# - Falls back to individual environment variables locally
 DATABASE_URL = os.getenv("DATABASE_URL")
+CONN_MAX_AGE = 600
 
 if DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.config(
             default=DATABASE_URL,
-            conn_max_age=600,
+            conn_max_age=CONN_MAX_AGE,
+            ssl_require=True
         )
     }
 else:
@@ -85,11 +87,14 @@ else:
             "ENGINE": "django.db.backends.postgresql",
             "NAME": os.getenv("DB_NAME"),
             "USER": os.getenv("DB_USER"),
-            "PASSWORD": os.getenv("DB_PASSWORD"),
+            "PASSWORD": os.getenv("PASSWORD"),
             "HOST": os.getenv("DB_HOST"),
             "PORT": os.getenv("DB_PORT"),
+            "CONN_MAX_AGE": CONN_MAX_AGE,
         }
     }
+
+  
 
 # Password validation policies
 AUTH_PASSWORD_VALIDATORS = [
