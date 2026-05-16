@@ -12,6 +12,12 @@ from .utils import generate_pdf
 from django.http import HttpResponse
 
 
+
+def healthz(request):
+    """Low-overhead endpoint for uptime monitoring."""
+    return HttpResponse("ok", status=200)
+
+
 def landing(request):
     return render(request, "landing.html")
 
